@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { ApiClientError, apiFetch } from "./api/client";
+import { UploadPage } from "./pages/UploadPage";
 
 type Tab = "upload" | "summary" | "transactions" | "questions";
 
@@ -76,12 +77,7 @@ export function App() {
       )}
 
       <main className="panel">
-        {activeTab === "upload" && (
-          <section>
-            <h2>Upload Statement</h2>
-            <p>PDF upload and password unlock will be wired on Day 2.</p>
-          </section>
-        )}
+        {activeTab === "upload" && <UploadPage />}
         {activeTab === "summary" && (
           <section>
             <h2>Monthly Summary</h2>

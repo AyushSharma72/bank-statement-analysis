@@ -3,12 +3,29 @@ import { ApiClientError, apiFetch } from "../api/client";
 
 export type BankOption = "sbi" | "hdfc";
 
+export interface ReconciliationMismatch {
+  row_index: number;
+  reason: string;
+  expected_balance: string;
+  actual_balance: string;
+  txn_date?: string | null;
+}
+
+export interface ReconciliationReport {
+  status: "matched" | "mismatch";
+  total_debits: string;
+  total_credits: string;
+  transaction_count: number;
+  mismatch?: ReconciliationMismatch | null;
+}
+
 export interface UploadResult {
   status: string;
   page_count: number;
   was_encrypted: boolean;
   bank?: string | null;
   transaction_count?: number;
+  reconciliation?: ReconciliationReport | null;
 }
 
 const MAX_BYTES = 10 * 1024 * 1024;
@@ -188,14 +205,34 @@ export function UploadPage() {
 
         {result && (
           <div className="success-banner" role="status">
-            Statement validated and unlocked ({result.page_count} page
-            {result.page_count === 1 ? "" : "s"}
-            {result.was_encrypted ? ", password-protected" : ""}
-            {result.bank ? `, ${result.bank}` : ""}
-            {typeof result.transaction_count === "number"
-              ? `, ${result.transaction_count} transactions`
-              : ""}
-            ).
+            <div>
+              Statement validated and unlocked ({result.page_count} page
+              {result.page_count === 1 ? "" : "s"}
+              {result.was_encrypted ? ", password-protected" : ""}
+              {result.bank ? `, ${result.bank}` : ""}
+              {typeof result.transaction_count === "number"
+                ? `, ${result.transaction_count} transactions`
+                : ""}
+              ).
+            </div>
+            {result.reconciliation && (
+              <div className="reconcile-summary">
+                <strong>
+                  Reconciliation:{" "}
+                  {result.reconciliation.status === "matched" ? "Matched" : "Mismatch"}
+                </strong>{" "}
+                · Debits: ₹{result.reconciliation.total_debits} · Credits: ₹
+                {result.reconciliation.total_credits}
+                {result.reconciliation.mismatch && (
+                  <div className="reconcile-mismatch">
+                    Failed at row {result.reconciliation.mismatch.row_index + 1} (
+                    {result.reconciliation.mismatch.reason}): expected ₹
+                    {result.reconciliation.mismatch.expected_balance}, got ₹
+                    {result.reconciliation.mismatch.actual_balance}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         )}
 

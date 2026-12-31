@@ -7,6 +7,7 @@ from app.core.config import settings
 from app.core.errors import AppError
 from app.parsers.registry import parse_statement_pdf
 from app.services.pdf_unlock import validate_and_unlock_pdf
+from app.services.reconciliation import ReconciliationReport, reconcile_statement
 
 router = APIRouter(prefix="/api", tags=["upload"])
 
@@ -15,12 +16,12 @@ _CHUNK_SIZE = 256 * 1024  # 256 KB
 
 class UploadResponse(BaseModel):
     """Sanitized response returned after PDF validation, unlock, and parsing."""
-
     status: str
     page_count: int
     was_encrypted: bool
     bank: str | None = None
     transaction_count: int = 0
+    reconciliation: ReconciliationReport | None = None
 
 
 async def _read_bounded(upload: UploadFile, max_bytes: int) -> bytes:
@@ -64,6 +65,15 @@ async def upload_statement(
     )
 
     statement = parse_statement_pdf(result.unlocked_bytes, bank=bank)
+    reconciliation = (
+        reconcile_statement(
+            transactions=statement.transactions,
+            opening_balance=statement.opening_balance,
+            closing_balance=statement.closing_balance,
+        )
+        if statement and statement.transactions
+        else None
+    )
 
     return UploadResponse(
         status="unlocked",
@@ -71,4 +81,5 @@ async def upload_statement(
         was_encrypted=result.was_encrypted,
         bank=statement.metadata.bank if statement else None,
         transaction_count=len(statement.transactions) if statement else 0,
+        reconciliation=reconciliation,
     )

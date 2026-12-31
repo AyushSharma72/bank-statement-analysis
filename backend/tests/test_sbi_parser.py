@@ -255,13 +255,13 @@ def test_upload_endpoint_returns_parsed_sbi_transaction_count() -> None:
         data={"bank": "sbi"},
     )
     assert res.status_code == 200
-    assert res.json() == {
-        "status": "unlocked",
-        "page_count": 1,
-        "was_encrypted": False,
-        "bank": "SBI",
-        "transaction_count": 2,
-    }
+    body = res.json()
+    assert body["status"] == "unlocked"
+    assert body["page_count"] == 1
+    assert body["was_encrypted"] is False
+    assert body["bank"] == "SBI"
+    assert body["transaction_count"] == 2
+    assert body["reconciliation"]["status"] == "matched"
 
 
 def test_upload_endpoint_explicit_sbi_without_header_text() -> None:

@@ -60,6 +60,7 @@ def test_upload_valid_text_pdf() -> None:
         "was_encrypted": False,
         "bank": "SBI",
         "transaction_count": 0,
+        "reconciliation": None,
     }
 
 
@@ -99,6 +100,7 @@ def test_upload_encrypted_pdf_correct_password() -> None:
         "was_encrypted": True,
         "bank": "SBI",
         "transaction_count": 0,
+        "reconciliation": None,
     }
 
 

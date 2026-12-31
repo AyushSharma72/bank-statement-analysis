@@ -93,15 +93,15 @@ bank-statement-analysis/
 
 ## Phase 2: Privacy, Sessions & Deterministic Analytics (Days 6–8)
 
-### Day 6 — PII Masking & Deterministic Category Rules
-- **Goal:** Strip personal identifiers before any LLM exposure and classify common transactions deterministically.
+### Day 6 — PII Masking & Bank-System Category Rules
+- **Goal:** Strip personal identifiers before any LLM exposure and tag unambiguous bank-system rows in code, leaving merchant/UPI classification to Gemini (Day 9).
 - **Tasks:**
   - Build `mask_text()` / `mask_transaction()` pipeline:
-    - Mask account numbers, card digits, phone numbers, email addresses, IFSCs, UPI IDs/handles (`user@okicici` → `[UPI_ID]`), personal names in P2P transfers, and reference/UTR numbers.
-    - Keep merchant/category keywords intact (e.g., `SWIGGY`, `ZOMATO`, `AMAZON`, `BESCOM`, `IRCTC`) so categorisation and Q&A still work.
-  - Write adversarial "planted identifier" tests (phone, PAN, account no., email, full name, UPI handle) asserting **zero** planted tokens survive in the masked output.
-  - Implement rule-based categorisation (Groceries, Food & Dining, Utilities, Travel, Shopping, Transfers/UPI P2P, Salary/Income, Rent, ATM/Cash, Fees/Interest) with `Uncategorised` fallback.
-- **Done when:** Zero planted identifiers survive masking tests, and deterministic rules tag standard merchants accurately.
+    - Mask account numbers, card digits, phone numbers, email addresses, IFSCs, UPI IDs/handles (`user@okicici` → `[UPI_ID]`), reference/UTR numbers, SBI branch tails (`AT <code > <CITY>` → `[BRANCH]`), and personal names (`Mr./Mrs./Ms./Shri/Smt <NAME>` and P2P names → `[PERSON]`).
+    - Apply a **business-suffix guard** (`STORE`, `MART`, `PHARMACY`, `TRADERS`, `CAFE`, `ENTERPRISES`, etc.) so merchant names like `SHARMA STORE` stay intact for Gemini while personal names are masked.
+  - Write adversarial "planted identifier" tests (phone, PAN, account no., email, titled full name, branch tail, UPI handle) asserting **zero** planted tokens survive in the masked output.
+  - Implement minimal deterministic rules only for unambiguous bank-system rows (`ATM WDL` → `ATM/Cash`, `FIRDFTFRREF`/`OF [PERSON]` → `Transfers`, `SALARY` → `Salary/Income`, `INT.PD`/`SMS CHRG` → `Fees/Interest`), leaving merchant/UPI rows as `Uncategorised` for Gemini.
+- **Done when:** Zero planted identifiers survive masking tests, business names with suffixes stay intact, and bank-system rows are tagged accurately.
 
 ### Day 7 — Redis Sessions, Encryption, Expiry & Delete Now
 - **Goal:** Store parsed/masked session state in Redis with strict isolation, encryption at rest in Redis, and 15-minute sliding TTL.
@@ -131,14 +131,14 @@ bank-statement-analysis/
 
 ## Phase 3: AI Categorisation, Structured Q&A & In-Memory RAG (Days 9–11)
 
-### Day 9 — Gemini Categorisation & Corrections
-- **Goal:** Use Gemini (via `langchain-core`, paid tier, LangSmith tracing **off**) to classify only `Uncategorised` transactions using **masked** descriptions.
+### Day 9 — Gemini Batched Categorisation & Corrections
+- **Goal:** Use Gemini (via `langchain-core`, paid tier, LangSmith tracing **off**) to classify all remaining `Uncategorised` merchant/UPI descriptions in one batched call using **masked** text only.
 - **Tasks:**
-  - Batch `Uncategorised` unique/masked merchant strings and send to Gemini with structured output (`pydantic` schema constrained to allowed category enum).
-  - Validate every LLM response strictly: invalid/unknown categories or malformed JSON safely fall back to `Uncategorised`.
-  - Allow user category corrections in the UI to update session state and recalculate summaries immediately.
+  - Deduplicate all `Uncategorised` masked descriptions in the statement and send them in a single batched structured-output call to Gemini with the defined category enum (`Food & Dining`, `Groceries`, `Utilities & Bills`, `Travel & Fuel`, `Shopping`, `Health & Medical`, `Entertainment`, `Transfers`, `Rent`, `ATM/Cash`, `Salary/Income`, `Fees/Interest`, `Uncategorised`).
+  - Validate every LLM response strictly: unreadable descriptions, invalid/unknown categories, or malformed JSON safely fall back to `Uncategorised`.
+  - Allow user category corrections in the UI (applying to all matching merchant rows in the session) and recalculate summaries immediately.
   - Log exact masked payload sent to Gemini for the Day 13 transparency panel.
-- **Done when:** Unknown merchants get categorised via masked prompts, and malformed/bad LLM replies cleanly become `Uncategorised`.
+- **Done when:** Deduplicated masked merchant/UPI rows are categorised in batch via Gemini, and bad/unreadable replies cleanly become `Uncategorised`.
 
 ### Day 10 — Structured Questions with LangChain
 - **Goal:** Answer quantitative and analytical questions accurately by letting the LLM interpret intent while Python code computes all numbers.

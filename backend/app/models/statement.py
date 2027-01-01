@@ -38,10 +38,12 @@ class Transaction(BaseModel):
     txn_date: date
     value_date: date | None = None
     narration: str
+    masked_narration: str | None = None
     ref_no: str | None = None
     debit: Decimal = Field(default=Decimal("0.00"), ge=Decimal("0.00"))
     credit: Decimal = Field(default=Decimal("0.00"), ge=Decimal("0.00"))
     balance: Decimal
+    category: str = "Uncategorised"
 
 
 class StatementMetadata(BaseModel):

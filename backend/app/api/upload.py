@@ -6,6 +6,7 @@ from pydantic import BaseModel
 from app.core.config import settings
 from app.core.errors import AppError
 from app.parsers.registry import parse_statement_pdf
+from app.services.categorizer import mask_and_categorize_transactions
 from app.services.pdf_unlock import validate_and_unlock_pdf
 from app.services.reconciliation import ReconciliationReport, reconcile_statement
 
@@ -65,6 +66,9 @@ async def upload_statement(
     )
 
     statement = parse_statement_pdf(result.unlocked_bytes, bank=bank)
+    if statement and statement.transactions:
+        statement.transactions = mask_and_categorize_transactions(statement.transactions)
+
     reconciliation = (
         reconcile_statement(
             transactions=statement.transactions,

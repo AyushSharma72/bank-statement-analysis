@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from fastapi import APIRouter, File, Form, UploadFile
+from fastapi import APIRouter, File, Form, Request, Response, UploadFile
 from pydantic import BaseModel
 
 from app.core.config import settings
@@ -9,6 +9,11 @@ from app.parsers.registry import parse_statement_pdf
 from app.services.categorizer import mask_and_categorize_transactions
 from app.services.pdf_unlock import validate_and_unlock_pdf
 from app.services.reconciliation import ReconciliationReport, reconcile_statement
+from app.services.session import (
+    get_session_manager,
+    require_session,
+    set_session_cookies,
+)
 
 router = APIRouter(prefix="/api", tags=["upload"])
 
@@ -47,11 +52,21 @@ async def _read_bounded(upload: UploadFile, max_bytes: int) -> bytes:
 
 @router.post("/upload", response_model=UploadResponse)
 async def upload_statement(
+    request: Request,
+    response: Response,
     file: Annotated[UploadFile, File()],
     bank: Annotated[str, Form()],
     password: Annotated[str | None, Form()] = None,
 ) -> UploadResponse:
-    """Accept a bank statement PDF, validate limits, unlock if needed, and verify text."""
+    """Accept a bank statement PDF, validate limits, unlock if needed, and store in session."""
+    manager = get_session_manager()
+    has_cookie = settings.session_cookie_name in request.cookies
+    session = (
+        require_session(request, verify_csrf=True)
+        if has_cookie
+        else manager.create_session()
+    )
+
     try:
         raw_bytes = await _read_bounded(file, settings.max_upload_bytes)
     finally:
@@ -78,6 +93,12 @@ async def upload_statement(
         if statement and statement.transactions
         else None
     )
+
+    session.statement = statement
+    session.reconciliation = reconciliation
+    manager.drop_vector_store(session.session_id)
+    manager.save_session(session)
+    set_session_cookies(response, session)
 
     return UploadResponse(
         status="unlocked",

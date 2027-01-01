@@ -18,10 +18,49 @@ export class ApiClientError extends Error {
   }
 }
 
+export const ALLOWED_CATEGORIES = [
+  "Food & Dining",
+  "Groceries",
+  "Utilities & Bills",
+  "Travel & Fuel",
+  "Shopping",
+  "Health & Medical",
+  "Entertainment",
+  "Transfers",
+  "Rent",
+  "ATM/Cash",
+  "Salary/Income",
+  "Fees/Interest",
+  "Uncategorised",
+] as const;
+
+function readCookie(name: string): string | null {
+  const prefix = `${name}=`;
+  const parts = document.cookie.split(";");
+  for (const part of parts) {
+    const trimmed = part.trim();
+    if (trimmed.startsWith(prefix)) {
+      return decodeURIComponent(trimmed.slice(prefix.length));
+    }
+  }
+  return null;
+}
+
 export async function apiFetch<T>(url: string, init?: RequestInit): Promise<T> {
+  const method = (init?.method ?? "GET").toUpperCase();
+  const headers = new Headers(init?.headers);
+
+  if (method === "POST" || method === "PATCH" || method === "DELETE") {
+    const csrfToken = readCookie("bsa_csrf");
+    if (csrfToken && !headers.has("X-CSRF-Token")) {
+      headers.set("X-CSRF-Token", csrfToken);
+    }
+  }
+
   const response = await fetch(url, {
     credentials: "include",
     ...init,
+    headers,
   });
 
   if (!response.ok) {

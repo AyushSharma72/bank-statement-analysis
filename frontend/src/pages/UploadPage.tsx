@@ -30,7 +30,11 @@ export interface UploadResult {
 
 const MAX_BYTES = 10 * 1024 * 1024;
 
-export function UploadPage() {
+interface UploadPageProps {
+  onUploadSuccess?: () => void;
+}
+
+export function UploadPage({ onUploadSuccess }: UploadPageProps) {
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [file, setFile] = useState<File | null>(null);
   const [bank, setBank] = useState<BankOption | "">("");
@@ -100,6 +104,7 @@ export function UploadPage() {
       });
       setResult(data);
       setPassword("");
+      onUploadSuccess?.();
     } catch (err: unknown) {
       if (err instanceof ApiClientError) {
         setError(`${err.code}: ${err.message}`);
